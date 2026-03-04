@@ -3,9 +3,13 @@ import type { Database } from '../db/connection.js';
 import { agentStatusRepository } from '../db/repositories/agent-status.js';
 import { sessionRepository } from '../db/repositories/sessions.js';
 import { eventRepository } from '../db/repositories/events.js';
+import { taskRepository } from '../db/repositories/tasks.js';
+import { briefRepository } from '../db/repositories/briefs.js';
 import type { AgentStatusRow } from '../db/repositories/agent-status.js';
 import type { SessionRow } from '../db/repositories/sessions.js';
 import type { EventRow } from '../db/repositories/events.js';
+import type { TaskRow } from '../db/repositories/tasks.js';
+import type { BriefRow } from '../db/repositories/briefs.js';
 
 // ── HTML escaping for XSS prevention ────────────────────────────────────────
 
@@ -71,6 +75,8 @@ function layout(title: string, activePage: string, content: string): string {
   <nav>
     ${navLink('/', 'Status Board', 'status')}
     ${navLink('/sessions', 'Sessions', 'sessions')}
+    ${navLink('/tasks', 'Tasks', 'tasks')}
+    ${navLink('/briefs', 'Briefs', 'briefs')}
     ${navLink('/search', 'Search', 'search')}
   </nav>
   <div class="container">
@@ -145,6 +151,66 @@ function renderEvents(events: EventRow[]): string {
   <span class="event-time">${relativeTime(e.timestamp)}</span>
   ${e.tool_name ? `<span class="text-muted"> &middot; ${escapeHtml(e.tool_name)}</span>` : ''}
   ${e.content_text ? `<div class="event-content">${escapeHtml(e.content_text.substring(0, 500))}</div>` : ''}
+</div>`,
+    )
+    .join('\n');
+}
+
+// ── Priority badge helper ───────────────────────────────────────────────
+
+function priorityBadge(priority: string): string {
+  const safe = escapeHtml(priority);
+  return `<span class="badge badge-${safe}">${safe}</span>`;
+}
+
+function taskStatusBadge(status: string): string {
+  const safe = escapeHtml(status);
+  return `<span class="badge badge-${safe}">${safe}</span>`;
+}
+
+function renderTags(tagsJson: string | null): string {
+  if (!tagsJson) return '';
+  try {
+    const tags = JSON.parse(tagsJson) as string[];
+    return tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+  } catch {
+    return '';
+  }
+}
+
+// ── Partial: Task cards for kanban column ──────────────────────────────
+
+function renderTaskCards(tasks: TaskRow[]): string {
+  if (tasks.length === 0) {
+    return '<p class="text-muted text-small">No tasks</p>';
+  }
+  return tasks
+    .map(
+      (t) => `<div class="task-card">
+  <a href="/tasks/${escapeHtml(t.id)}">${escapeHtml(t.title)}</a>
+  <div class="task-meta">
+    ${priorityBadge(t.priority)} ${renderTags(t.tags)}
+    ${t.assigned_to ? `<br>Assigned: <code>${escapeHtml(t.assigned_to)}</code>` : ''}
+  </div>
+</div>`,
+    )
+    .join('\n');
+}
+
+// ── Partial: Brief cards ───────────────────────────────────────────────
+
+function renderBriefCards(briefs: BriefRow[]): string {
+  if (briefs.length === 0) {
+    return '<p class="text-muted">No project briefs yet.</p>';
+  }
+  return briefs
+    .map(
+      (b) => `<div class="brief-card">
+  <h3><a href="/briefs/${escapeHtml(b.id)}">${escapeHtml(b.title)}</a></h3>
+  <div class="text-small text-muted mb-1">
+    Updated ${relativeTime(b.updated_at)} ${renderTags(b.tags)}
+  </div>
+  <div class="brief-preview">${escapeHtml(b.content.substring(0, 300))}</div>
 </div>`,
     )
     .join('\n');
@@ -282,6 +348,134 @@ export async function dashboardRoutes(
     reply.type('text/html').send(layout('Search', 'search', content));
   });
 
+  // ── Task board page ────────────────────────────────────────────────────
+
+  /** GET /tasks - Task board (kanban view) */
+  fastify.get('/tasks', async (_request, reply) => {
+    const board = taskRepository.getTaskBoard(db);
+    const content = `
+<h1>Task Board</h1>
+<div class="stats">
+  <div class="stat">
+    <div class="stat-value">${board.total}</div>
+    <div class="stat-label">Total Tasks</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">${board.byStatus['open'] ?? 0}</div>
+    <div class="stat-label">Open</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">${board.byStatus['in_progress'] ?? 0}</div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">${board.byStatus['done'] ?? 0}</div>
+    <div class="stat-label">Done</div>
+  </div>
+</div>
+<div hx-get="/partials/tasks" hx-trigger="load, every 10s" hx-swap="innerHTML" id="task-board">
+  <div class="htmx-indicator"><span class="spinner"></span> Loading&hellip;</div>
+</div>`;
+
+    reply.type('text/html').send(layout('Task Board', 'tasks', content));
+  });
+
+  /** GET /tasks/:id - Task detail page */
+  fastify.get<{ Params: { id: string } }>(
+    '/tasks/:id',
+    async (request, reply) => {
+      const { id } = request.params;
+      const task = taskRepository.getTask(db, id);
+
+      if (!task) {
+        const content = `<h1>Task Not Found</h1><p class="text-muted">No task with ID <code>${escapeHtml(id)}</code></p>`;
+        reply.type('text/html').status(404).send(layout('Not Found', 'tasks', content));
+        return;
+      }
+
+      const updates = taskRepository.getTaskUpdates(db, id);
+      const subtasks = taskRepository.listTasks(db, { parent_task_id: id });
+
+      const timelineHtml = updates.length > 0
+        ? `<ul class="timeline">${updates
+            .map(
+              (u) =>
+                `<li><span class="field-name">${escapeHtml(u.field)}</span>: ${escapeHtml(u.old_value ?? '(empty)')} &rarr; ${escapeHtml(u.new_value ?? '(empty)')}${u.note ? ` &mdash; ${escapeHtml(u.note)}` : ''} <span class="timestamp">${relativeTime(u.created_at)}</span></li>`,
+            )
+            .join('')}</ul>`
+        : '<p class="text-muted text-small">No updates yet.</p>';
+
+      const subtaskHtml = subtasks.length > 0
+        ? subtasks
+            .map(
+              (s) =>
+                `<div class="task-card"><a href="/tasks/${escapeHtml(s.id)}">${escapeHtml(s.title)}</a><div class="task-meta">${taskStatusBadge(s.status)} ${priorityBadge(s.priority)}</div></div>`,
+            )
+            .join('')
+        : '';
+
+      const content = `
+<h1>${escapeHtml(task.title)}</h1>
+<div class="card mb-2">
+  <div class="card-header">
+    ${taskStatusBadge(task.status)} ${priorityBadge(task.priority)} ${renderTags(task.tags)}
+  </div>
+  <div class="text-small text-muted mb-1">
+    ID: <code>${escapeHtml(task.id)}</code>
+    ${task.assigned_to ? ` &middot; Assigned to: <code>${escapeHtml(task.assigned_to)}</code>` : ''}
+    ${task.created_by ? ` &middot; Created by: <code>${escapeHtml(task.created_by)}</code>` : ''}
+    &middot; Created: ${relativeTime(task.created_at)}
+    ${task.completed_at ? ` &middot; Completed: ${relativeTime(task.completed_at)}` : ''}
+  </div>
+  ${task.description ? `<div class="mt-2">${escapeHtml(task.description)}</div>` : ''}
+  ${task.context ? `<div class="mt-2 text-small text-muted">${escapeHtml(task.context)}</div>` : ''}
+</div>
+${subtaskHtml ? `<h2>Subtasks (${subtasks.length})</h2>${subtaskHtml}` : ''}
+<h2>Activity</h2>
+${timelineHtml}`;
+
+      reply.type('text/html').send(layout('Task Detail', 'tasks', content));
+    },
+  );
+
+  // ── Briefs pages ──────────────────────────────────────────────────────
+
+  /** GET /briefs - List project briefs */
+  fastify.get('/briefs', async (_request, reply) => {
+    const content = `
+<h1>Project Briefs</h1>
+<div hx-get="/partials/briefs" hx-trigger="load, every 15s" hx-swap="innerHTML">
+  <div class="htmx-indicator"><span class="spinner"></span> Loading&hellip;</div>
+</div>`;
+
+    reply.type('text/html').send(layout('Project Briefs', 'briefs', content));
+  });
+
+  /** GET /briefs/:id - Brief detail page */
+  fastify.get<{ Params: { id: string } }>(
+    '/briefs/:id',
+    async (request, reply) => {
+      const { id } = request.params;
+      const brief = briefRepository.getBrief(db, id);
+
+      if (!brief) {
+        const content = `<h1>Brief Not Found</h1><p class="text-muted">No brief with ID <code>${escapeHtml(id)}</code></p>`;
+        reply.type('text/html').status(404).send(layout('Not Found', 'briefs', content));
+        return;
+      }
+
+      const content = `
+<h1>${escapeHtml(brief.title)}</h1>
+<div class="text-small text-muted mb-2">
+  Updated ${relativeTime(brief.updated_at)} ${renderTags(brief.tags)}
+  ${brief.created_by ? ` &middot; Created by: <code>${escapeHtml(brief.created_by)}</code>` : ''}
+</div>
+<div class="brief-content">${escapeHtml(brief.content)}</div>`;
+
+      reply.type('text/html').send(layout('Brief', 'briefs', content));
+    },
+  );
+
   // ── HTMX partial endpoints ─────────────────────────────────────────────
 
   /** GET /partials/agents - Agent status cards (HTML fragment) */
@@ -306,6 +500,27 @@ export async function dashboardRoutes(
       reply.type('text/html').send(renderEvents(reversedEvents));
     },
   );
+
+  /** GET /partials/tasks - Task board kanban (HTML fragment) */
+  fastify.get('/partials/tasks', async (_request, reply) => {
+    const statuses = ['open', 'in_progress', 'done', 'cancelled'] as const;
+    const columns = statuses.map((status) => {
+      const tasks = taskRepository.listTasks(db, { status });
+      const label = status === 'in_progress' ? 'In Progress' : status.charAt(0).toUpperCase() + status.slice(1);
+      return `<div class="kanban-column">
+  <h3>${label}<span class="count">(${tasks.length})</span></h3>
+  ${renderTaskCards(tasks)}
+</div>`;
+    });
+
+    reply.type('text/html').send(`<div class="kanban">${columns.join('\n')}</div>`);
+  });
+
+  /** GET /partials/briefs - Brief cards (HTML fragment) */
+  fastify.get('/partials/briefs', async (_request, reply) => {
+    const briefs = briefRepository.listBriefs(db);
+    reply.type('text/html').send(renderBriefCards(briefs));
+  });
 
   /** GET /partials/search?q=text - Search results (HTML fragment) */
   fastify.get('/partials/search', async (request, reply) => {

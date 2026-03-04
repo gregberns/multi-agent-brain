@@ -12,7 +12,7 @@ Centralized monitoring hub for Claude Code agent sessions. It watches `~/.claude
 
 ## Tech Stack
 
-TypeScript, Node.js 22, Fastify, better-sqlite3, chokidar, htmx, MCP SDK (Streamable HTTP), Zod, Pino, Vitest (277 tests).
+TypeScript, Node.js 22, Fastify, better-sqlite3, chokidar, htmx, MCP SDK (Streamable HTTP), Zod, Pino, Vitest (364 tests).
 
 ## Quick Start
 
@@ -46,6 +46,15 @@ That's it. SQLite is zero-config. The app creates `data/agent-brain.db` on first
 | GET | `/api/sessions/:id/events` | Events for a session (query: `?eventType=`, `?limit=`, `?offset=`) |
 | GET | `/api/events/recent` | Recent events (query: `?limit=`) |
 | GET | `/api/events/search?q=text` | Text search across events |
+| GET | `/api/tasks` | List tasks (query: `?status=`, `?priority=`, `?assigned_to=`, `?tags=`) |
+| POST | `/api/tasks` | Create a task |
+| GET | `/api/tasks/board` | Task board summary (counts by status/priority) |
+| GET | `/api/tasks/:id` | Task detail with update history |
+| PATCH | `/api/tasks/:id` | Update task (optimistic concurrency via `expected_updated_at`) |
+| GET | `/api/briefs` | List project briefs |
+| POST | `/api/briefs` | Create/update a project brief |
+| GET | `/api/briefs/:id` | Get a project brief |
+| DELETE | `/api/briefs/:id` | Delete a project brief |
 
 ## MCP Tools
 
@@ -56,6 +65,12 @@ That's it. SQLite is zero-config. The app creates `data/agent-brain.db` on first
 | `get_session_events` | Events from a specific session |
 | `search_events` | Text search across events |
 | `get_recent_activity` | Most recent events |
+| `create_task` | Create a task on the coordination board |
+| `list_tasks` | List tasks with filters |
+| `update_task` | Update/claim/complete a task (optimistic concurrency) |
+| `get_task_board` | Task board summary |
+| `get_project_brief` | Get a brief by ID or list all |
+| `set_project_brief` | Create/update a project brief |
 
 ### MCP Resource
 
@@ -84,7 +99,7 @@ Copy `.env.example` to `.env`. All variables have sensible defaults except `OPEN
 | `npm run dev` | Development with hot reload (tsx watch) |
 | `npm run build` | Compile TypeScript + copy static assets |
 | `npm start` | Run compiled output |
-| `npm test` | Run all tests (277 tests, ~12s) |
+| `npm test` | Run all tests (364 tests, ~15s) |
 | `npm run test:coverage` | Tests with coverage report |
 | `npm run migrate` | Run DB migrations manually |
 
@@ -118,7 +133,7 @@ To let Claude Code agents query the brain, add this to your MCP config.
 }
 ```
 
-Once configured, agents can call tools like `get_agent_status`, `search_events`, etc. to see what other agents are doing.
+Once configured, agents can call tools like `get_agent_status`, `search_events`, `create_task`, `get_project_brief`, etc. to coordinate with each other.
 
 ## Project Structure
 

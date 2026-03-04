@@ -42,6 +42,17 @@ describe('Migrations', () => {
       "SELECT name FROM sqlite_master WHERE type='table' AND name='embeddings'",
     );
     expect(embeddings).toBeDefined();
+
+    // Verify coordination tables exist (migration 003)
+    const tasks = db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='tasks'",
+    );
+    expect(tasks).toBeDefined();
+
+    const briefs = db.get<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='project_briefs'",
+    );
+    expect(briefs).toBeDefined();
   });
 
   it('should track applied migrations in the _migrations table', () => {
@@ -49,9 +60,10 @@ describe('Migrations', () => {
     runMigrations(db, MIGRATIONS_DIR);
 
     const applied = db.all<{ filename: string }>('SELECT filename FROM _migrations ORDER BY filename');
-    expect(applied).toHaveLength(2);
+    expect(applied).toHaveLength(3);
     expect(applied[0].filename).toBe('001-base-schema.sql');
     expect(applied[1].filename).toBe('002-embeddings.sql');
+    expect(applied[2].filename).toBe('003-coordination.sql');
   });
 
   it('should be idempotent - running twice is safe', () => {
@@ -60,7 +72,7 @@ describe('Migrations', () => {
     runMigrations(db, MIGRATIONS_DIR);
 
     const applied = db.all<{ filename: string }>('SELECT filename FROM _migrations ORDER BY filename');
-    expect(applied).toHaveLength(2);
+    expect(applied).toHaveLength(3);
   });
 
   it('should skip already-applied migrations', () => {

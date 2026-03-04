@@ -55,6 +55,47 @@ tr:hover { background: #1c2128; }
 .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #30363d; border-top-color: #58a6ff; border-radius: 50%; animation: spin 0.6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Task board - kanban columns */
+.kanban { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.kanban-column { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 0.75rem; min-height: 200px; }
+.kanban-column h3 { font-size: 0.85rem; color: #8b949e; text-transform: uppercase; margin-bottom: 0.75rem; padding-bottom: 0.5rem; border-bottom: 1px solid #30363d; }
+.kanban-column h3 .count { color: #58a6ff; margin-left: 0.25rem; }
+.task-card { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 0.75rem; margin-bottom: 0.5rem; }
+.task-card:hover { border-color: #58a6ff; }
+.task-card a { color: #e1e4e8; text-decoration: none; font-weight: 500; font-size: 0.9rem; }
+.task-card a:hover { color: #58a6ff; }
+.task-meta { font-size: 0.8rem; color: #8b949e; margin-top: 0.25rem; }
+
+/* Priority badges */
+.badge-critical { background: #da3633; color: #fff; }
+.badge-high { background: #bd561d; color: #fff; }
+.badge-medium { background: #9e6a03; color: #fff; }
+.badge-low { background: #388bfd26; color: #58a6ff; }
+
+/* Task status badges */
+.badge-open { background: #238636; color: #fff; }
+.badge-in_progress { background: #1f6feb; color: #fff; }
+.badge-done { background: #6e7681; color: #fff; }
+.badge-cancelled { background: #484f58; color: #8b949e; }
+
+/* Tags */
+.tag { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 0.7rem; background: #388bfd26; color: #58a6ff; margin-right: 0.25rem; }
+
+/* Brief card */
+.brief-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; }
+.brief-card h3 a { color: #58a6ff; text-decoration: none; font-size: 1rem; }
+.brief-card h3 a:hover { text-decoration: underline; }
+.brief-content { color: #c9d1d9; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.brief-preview { max-height: 100px; overflow: hidden; position: relative; }
+.brief-preview::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 30px; background: linear-gradient(transparent, #161b22); }
+
+/* Activity timeline */
+.timeline { list-style: none; padding: 0; }
+.timeline li { padding: 0.5rem 0 0.5rem 1.5rem; border-left: 2px solid #30363d; position: relative; font-size: 0.85rem; }
+.timeline li::before { content: ''; position: absolute; left: -5px; top: 0.75rem; width: 8px; height: 8px; background: #30363d; border-radius: 50%; }
+.timeline li .field-name { color: #58a6ff; font-weight: 500; }
+.timeline li .timestamp { color: #8b949e; font-size: 0.8rem; }
+
 /* Utility */
 .text-muted { color: #8b949e; }
 .text-small { font-size: 0.85rem; }

@@ -1,6 +1,28 @@
 # Multi-Agent Brain - Future Tasks
 
+## Recently Completed
+
+### Coordination Layer (v1)
+- [x] Migration 003: tasks, task_updates, project_briefs tables
+- [x] Task repository with optimistic concurrency
+- [x] Project brief repository with upsert
+- [x] 6 coordination MCP tools: create_task, list_tasks, update_task, get_task_board, get_project_brief, set_project_brief
+- [x] REST API endpoints for tasks and briefs
+- [x] Dashboard: kanban task board, brief viewer, task detail with activity timeline
+- [x] 364 tests passing across 23 files
+
 ## High Priority
+
+### Coordinator Agent Pattern
+- [ ] Design a "coordinator" agent that reads the task board and allocates work
+- [ ] Agent reads project briefs for context, creates subtasks from large tasks
+- [ ] Periodic sweep: detect stale claimed tasks (agent crashed), re-open them
+- [ ] Integration with Claude Code: agent reads task board on startup via MCP
+
+### Task Dependencies
+- [ ] Add task_dependencies junction table (proper relational model)
+- [ ] Dependency-aware task listing (show blocked tasks)
+- [ ] Cascade status checks (auto-unblock when dependencies complete)
 
 ### Webhook Ingestion (Phase 6)
 - [ ] Install and configure ngrok for webhook tunneling

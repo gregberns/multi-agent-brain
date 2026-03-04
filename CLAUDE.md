@@ -7,7 +7,8 @@ Centralized monitoring hub for Claude Code agent sessions. Watches JSONL logs, t
 - **Entry point**: `src/index.ts` - composition root wiring DB → ingestion → server
 - **Database**: SQLite (better-sqlite3) with WAL mode. Repository pattern for swappable backends.
 - **Ingestion**: `src/ingestion/` - chokidar watcher → JSONL parser → processor → DB
-- **MCP Server**: `src/mcp/` - Streamable HTTP transport at /mcp with 5 tools + 1 resource
+- **Coordination**: `src/db/repositories/tasks.ts` + `briefs.ts` - Task board + project briefs for multi-agent coordination
+- **MCP Server**: `src/mcp/` - Streamable HTTP transport at /mcp with 11 tools + 1 resource
 - **Dashboard**: `src/dashboard/` - server-rendered HTML + htmx, no build step
 - **Embedding**: `src/embedding/` - OpenRouter + Gemini, cosine similarity in JS
 - **Server**: `src/server.ts` - Fastify with CORS, static files, MCP routes, REST API, dashboard
@@ -41,7 +42,7 @@ Centralized monitoring hub for Claude Code agent sessions. Watches JSONL logs, t
 - `src/config/` - Zod config schema, env loading
 - `src/db/connection.ts` - SQLite wrapper
 - `src/db/migrate.ts` - migration runner
-- `src/db/repositories/` - sessions, events, agent-status, embeddings
+- `src/db/repositories/` - sessions, events, agent-status, embeddings, tasks, briefs
 - `src/ingestion/parser.ts` - JSONL parser (pure, no side effects)
 - `src/ingestion/watcher.ts` - chokidar file watcher
 - `src/ingestion/processor.ts` - glue: watcher + parser + DB
@@ -54,7 +55,7 @@ Centralized monitoring hub for Claude Code agent sessions. Watches JSONL logs, t
 - `tests/` - mirrors src/ structure
 
 ## Testing
-- 277 tests across 19 files
+- 364 tests across 23 files
 - Use `vitest run` or `npm test`
 - Database tests use in-memory SQLite
 - Embedding tests mock the HTTP client (no real API calls)
